@@ -5,6 +5,8 @@ import {
   Smartphone,
   Sliders,
   PhoneIncoming,
+  PhoneCall,
+  Layers,
   Check,
   X,
 } from 'lucide-react';
@@ -14,12 +16,16 @@ import {
   DeviceFrameId,
   DialerSettings,
   FontSizeScale,
+  InCallStyle,
+  IncomingCallStyle,
   KeypadWeight,
 } from '../types/dialer';
 import {
   ANDROID_SKINS,
   DEVICE_FRAMES,
   FONT_OPTIONS,
+  INCOMING_CALL_STYLES,
+  IN_CALL_STYLES,
   THEMES,
 } from '../data/themesAndFonts';
 import { getStrings } from '../data/translations';
@@ -28,23 +34,26 @@ interface CustomizationStudioProps {
   settings: DialerSettings;
   onUpdateSettings: (patch: Partial<DialerSettings>) => void;
   onSimulateIncomingCall: () => void;
+  onSimulateActiveCall?: () => void;
   isModal?: boolean;
   onClose?: () => void;
 }
 
-type StudioSection = 'skins' | 'themes' | 'fonts' | 'system';
+type StudioSection = 'callScreens' | 'skins' | 'themes' | 'fonts' | 'system';
 
 export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
   settings,
   onUpdateSettings,
   onSimulateIncomingCall,
+  onSimulateActiveCall,
   isModal = false,
   onClose,
 }) => {
   const t = getStrings(settings.language);
-  const [section, setSection] = useState<StudioSection>('skins');
+  const [section, setSection] = useState<StudioSection>('callScreens');
 
   const tabs: { id: StudioSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'callScreens', label: t.studio.callScreens, icon: Layers },
     { id: 'skins', label: t.studio.androidSkins, icon: Smartphone },
     { id: 'themes', label: t.studio.themes, icon: Palette },
     { id: 'fonts', label: t.studio.fonts, icon: Type },
@@ -114,6 +123,121 @@ export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
 
       {/* Section Content */}
       <div className="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4">
+        {section === 'callScreens' && (
+          <div className="space-y-5">
+            {/* Incoming Answer Styles */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold">{t.studio.incomingTitle}</h3>
+                <button
+                  onClick={onSimulateIncomingCall}
+                  className="px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5"
+                  style={{ background: 'var(--gd-call)', color: '#fff' }}
+                >
+                  <PhoneIncoming className="w-3.5 h-3.5" />
+                  <span>{t.common.simulateCall}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {INCOMING_CALL_STYLES.map((styleItem) => {
+                  const active = settings.incomingStyle === styleItem.id;
+                  return (
+                    <button
+                      key={styleItem.id}
+                      onClick={() =>
+                        onUpdateSettings({
+                          incomingStyle: styleItem.id as IncomingCallStyle,
+                        })
+                      }
+                      className="p-3 rounded-2xl border text-start flex flex-col justify-between gap-1.5 transition-all"
+                      style={{
+                        background: active ? 'var(--gd-surface-elevated)' : 'var(--gd-surface)',
+                        borderColor: active ? 'var(--gd-accent)' : 'var(--gd-border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span className="text-xs font-bold">
+                          {settings.language === 'ar' ? styleItem.nameAr : styleItem.nameEn}
+                        </span>
+                        {active && (
+                          <Check
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: 'var(--gd-accent)' }}
+                          />
+                        )}
+                      </div>
+                      <p
+                        className="text-[11px] leading-relaxed"
+                        style={{ color: 'var(--gd-text-muted)' }}
+                      >
+                        {settings.language === 'ar' ? styleItem.descAr : styleItem.descEn}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* In-Call Screen Styles */}
+            <div className="space-y-2.5 pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold">{t.studio.inCallTitle}</h3>
+                {onSimulateActiveCall && (
+                  <button
+                    onClick={onSimulateActiveCall}
+                    className="px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5"
+                    style={{
+                      background: 'var(--gd-accent)',
+                      color: 'var(--gd-accent-text)',
+                    }}
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" />
+                    <span>{t.studio.testActiveCall}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {IN_CALL_STYLES.map((styleItem) => {
+                  const active = settings.inCallStyle === styleItem.id;
+                  return (
+                    <button
+                      key={styleItem.id}
+                      onClick={() =>
+                        onUpdateSettings({ inCallStyle: styleItem.id as InCallStyle })
+                      }
+                      className="p-3 rounded-2xl border text-start flex flex-col justify-between gap-1.5 transition-all"
+                      style={{
+                        background: active ? 'var(--gd-surface-elevated)' : 'var(--gd-surface)',
+                        borderColor: active ? 'var(--gd-accent)' : 'var(--gd-border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span className="text-xs font-bold">
+                          {settings.language === 'ar' ? styleItem.nameAr : styleItem.nameEn}
+                        </span>
+                        {active && (
+                          <Check
+                            className="w-4 h-4 shrink-0"
+                            style={{ color: 'var(--gd-accent)' }}
+                          />
+                        )}
+                      </div>
+                      <p
+                        className="text-[11px] leading-relaxed"
+                        style={{ color: 'var(--gd-text-muted)' }}
+                      >
+                        {settings.language === 'ar' ? styleItem.descAr : styleItem.descEn}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
         {section === 'skins' && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -397,6 +521,13 @@ export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
                 { key: 'haptics' as const, label: t.studio.haptics },
                 { key: 'arabicKeypadLetters' as const, label: t.studio.arabicT9 },
                 { key: 'dualSimEnabled' as const, label: t.studio.dualSim },
+                {
+                  key: 'nativeTelCalls' as const,
+                  label:
+                    settings.language === 'ar'
+                      ? 'فتح شريحة أندرويد الفعلية عند الاتصال (tel:)'
+                      : 'Launch Android Native Dialer Intent (tel:)',
+                },
               ].map((item) => (
                 <label
                   key={item.key}
@@ -405,7 +536,7 @@ export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
                   <span className="text-xs font-semibold">{item.label}</span>
                   <input
                     type="checkbox"
-                    checked={settings[item.key]}
+                    checked={Boolean(settings[item.key])}
                     onChange={(e) => onUpdateSettings({ [item.key]: e.target.checked })}
                     className="w-4 h-4 accent-sky-500"
                   />

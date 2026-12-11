@@ -34,6 +34,7 @@ import { ContactDetailModal } from './ContactDetailModal';
 import { ContactEditorModal } from './ContactEditorModal';
 import { CallScreenOverlay } from './CallScreenOverlay';
 import { CustomizationStudio } from './CustomizationStudio';
+import { PWAInstallButton } from './PWAInstallModal';
 
 interface DialerShellProps {
   activeTab: DialerTab;
@@ -50,6 +51,7 @@ interface DialerShellProps {
   onUpdateSettings: (patch: Partial<DialerSettings>) => void;
   onStartCall: (number: string, contact?: Contact, simSlot?: 1 | 2, isVideo?: boolean) => void;
   onSimulateIncomingCall: () => void;
+  onSimulateActiveCall: () => void;
   onUpdateCall: (patch: Partial<ActiveCallState>) => void;
   onAcceptIncoming: () => void;
   onEndCall: (durationSeconds: number) => void;
@@ -79,6 +81,7 @@ export const DialerShell: React.FC<DialerShellProps> = ({
   onUpdateSettings,
   onStartCall,
   onSimulateIncomingCall,
+  onSimulateActiveCall,
   onUpdateCall,
   onAcceptIncoming,
   onEndCall,
@@ -196,8 +199,11 @@ export const DialerShell: React.FC<DialerShellProps> = ({
           </div>
         )}
 
-        <div className="flex items-center gap-2">
-          {/* Mobile quick access to Customization Studio */}
+        <div className="flex items-center gap-1.5">
+          {/* Mobile quick access to Install / APK & Customization Studio */}
+          <div className="lg:hidden">
+            <PWAInstallButton language={settings.language} compact />
+          </div>
           <button
             onClick={() => setShowMobileStudio(true)}
             className="lg:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-lg liquid-glass text-[10px] font-semibold"
@@ -425,6 +431,10 @@ export const DialerShell: React.FC<DialerShellProps> = ({
               setShowMobileStudio(false);
               onSimulateIncomingCall();
             }}
+            onSimulateActiveCall={() => {
+              setShowMobileStudio(false);
+              onSimulateActiveCall();
+            }}
             isModal
             onClose={() => setShowMobileStudio(false)}
           />
@@ -437,6 +447,7 @@ export const DialerShell: React.FC<DialerShellProps> = ({
           callState={activeCall}
           settings={settings}
           onUpdateCall={onUpdateCall}
+          onUpdateSettings={onUpdateSettings}
           onAcceptIncoming={onAcceptIncoming}
           onEndCall={onEndCall}
         />

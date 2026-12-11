@@ -22,6 +22,7 @@ import {
 import { getStrings } from './data/translations';
 import { DialerShell } from './components/DialerShell';
 import { CustomizationStudio } from './components/CustomizationStudio';
+import { OfflineBanner, PWAInstallButton } from './components/PWAInstallModal';
 
 const STORAGE_KEYS = {
   contacts: 'gd27_contacts_v1',
@@ -47,6 +48,9 @@ const DEFAULT_SETTINGS: DialerSettings = {
   keypadWeight: 'regular',
   fontSizeScale: 'md',
   oneHandedMode: false,
+  nativeTelCalls: false,
+  incomingStyle: 'ios27-poster',
+  inCallStyle: 'ios27-grid',
 };
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -163,6 +167,13 @@ export default function App() {
       ? `${matched.firstName} ${matched.lastName}`.trim()
       : number;
 
+    if (settings.nativeTelCalls && typeof window !== 'undefined') {
+      const sanitized = number.replace(/[^\d+*#]/g, '');
+      if (sanitized) {
+        window.location.href = `tel:${sanitized}`;
+      }
+    }
+
     setActiveCall({
       status: 'dialing',
       contact: matched,
@@ -192,6 +203,29 @@ export default function App() {
       number: caller?.phones[0]?.number || '+966 55 314 8820',
       simSlot: 1,
       isVideo: false,
+      isMuted: false,
+      isSpeaker: false,
+      isOnHold: false,
+      isRecording: false,
+      showKeypad: false,
+    });
+  };
+
+  const handleSimulateActiveCall = () => {
+    const candidates = contacts.filter((c) => !c.isMyCard && c.avatarUrl);
+    const caller = candidates[0] || contacts[1];
+    const displayName = caller
+      ? `${caller.firstName} ${caller.lastName}`.trim()
+      : '+966 55 314 8820';
+
+    setActiveCall({
+      status: 'connected',
+      contact: caller,
+      name: displayName,
+      number: caller?.phones[0]?.number || '+966 55 314 8820',
+      simSlot: 1,
+      isVideo: false,
+      startedAt: Date.now(),
       isMuted: false,
       isSpeaker: false,
       isOnHold: false,
@@ -306,6 +340,7 @@ export default function App() {
           onUpdateSettings={handleUpdateSettings}
           onStartCall={handleStartCall}
           onSimulateIncomingCall={handleSimulateIncomingCall}
+          onSimulateActiveCall={handleSimulateActiveCall}
           onUpdateCall={(patch) =>
             setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
           }
@@ -362,14 +397,17 @@ export default function App() {
             </span>
           </div>
 
-          <button
-            onClick={handleSimulateIncomingCall}
-            className="px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-md transition-transform active:scale-95"
-            style={{ background: 'var(--gd-call)', color: '#fff' }}
-          >
-            <PhoneIncoming className="w-4 h-4" />
-            <span>{t.common.simulateCall}</span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton language={settings.language} />
+            <button
+              onClick={handleSimulateIncomingCall}
+              className="px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-md transition-transform active:scale-95"
+              style={{ background: 'var(--gd-call)', color: '#fff' }}
+            >
+              <PhoneIncoming className="w-4 h-4" />
+              <span>{t.common.simulateCall}</span>
+            </button>
+          </div>
         </header>
 
         {/* Main Dual-Column Interactive Studio */}
@@ -399,6 +437,7 @@ export default function App() {
                   onUpdateSettings={handleUpdateSettings}
                   onStartCall={handleStartCall}
                   onSimulateIncomingCall={handleSimulateIncomingCall}
+                  onSimulateActiveCall={handleSimulateActiveCall}
                   onUpdateCall={(patch) =>
                     setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
                   }
@@ -436,10 +475,12 @@ export default function App() {
               settings={settings}
               onUpdateSettings={handleUpdateSettings}
               onSimulateIncomingCall={handleSimulateIncomingCall}
+              onSimulateActiveCall={handleSimulateActiveCall}
             />
           </div>
         </main>
       </div>
+      <OfflineBanner language={settings.language} />
     </div>
   );
 }

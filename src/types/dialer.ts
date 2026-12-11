@@ -20,6 +20,20 @@ export type KeypadWeight = 'light' | 'regular' | 'semibold';
 
 export type FontSizeScale = 'sm' | 'md' | 'lg' | 'xl';
 
+export type IncomingCallStyle =
+  | 'ios27-poster'
+  | 'ios-slide'
+  | 'ios-dynamic-island'
+  | 'ios-banner'
+  | 'ios-minimal';
+
+export type InCallStyle =
+  | 'ios27-grid'
+  | 'ios18-lower'
+  | 'ios-split-card'
+  | 'ios-dynamic-bar'
+  | 'ios-large-focus';
+
 export interface PhoneNumberItem {
   id: string;
   label: 'mobile' | 'work' | 'home' | 'main';
@@ -145,6 +159,9 @@ export interface DialerSettings {
   keypadWeight: KeypadWeight;
   fontSizeScale: FontSizeScale;
   oneHandedMode: boolean;
+  nativeTelCalls?: boolean;
+  incomingStyle: IncomingCallStyle;
+  inCallStyle: InCallStyle;
 }
 
 export interface ActiveCallState {

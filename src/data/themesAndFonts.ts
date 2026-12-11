@@ -1,4 +1,11 @@
-import { AndroidSkinConfig, DeviceFrameId, FontOption, ThemeConfig } from '../types/dialer';
+import {
+  AndroidSkinConfig,
+  DeviceFrameId,
+  FontOption,
+  InCallStyle,
+  IncomingCallStyle,
+  ThemeConfig,
+} from '../types/dialer';
 
 export const THEMES: ThemeConfig[] = [
   {
@@ -552,4 +559,92 @@ export const POSTER_GRADIENTS = [
   'linear-gradient(155deg, #451a03 0%, #b45309 50%, #d97706 100%)',
   'linear-gradient(155deg, #3b0764 0%, #86198f 48%, #be185d 100%)',
   'linear-gradient(155deg, #18181b 0%, #3f3f46 50%, #71717a 100%)',
+];
+
+export const INCOMING_CALL_STYLES: {
+  id: IncomingCallStyle;
+  nameAr: string;
+  nameEn: string;
+  descAr: string;
+  descEn: string;
+}[] = [
+  {
+    id: 'ios27-poster',
+    nameAr: 'ملصق iOS 27 الزجاجي',
+    nameEn: 'iOS 27 Contact Poster',
+    descAr: 'شاشة كاملة بملصق المتصل وأزرار رد/رفض دائرية زجاجية',
+    descEn: 'Full-screen Contact Poster with circular glass Accept/Decline buttons',
+  },
+  {
+    id: 'ios-slide',
+    nameAr: 'اسحب للرد (Slide to Answer)',
+    nameEn: 'Classic Slide to Answer',
+    descAr: 'شريط السحب الأيقوني لشاشة قفل آيفون مع تفاعل سحب حقيقي',
+    descEn: 'Iconic iPhone lock-screen interactive drag-to-answer slider track',
+  },
+  {
+    id: 'ios-dynamic-island',
+    nameAr: 'الجزيرة التفاعلية (Dynamic Island)',
+    nameEn: 'Dynamic Island Pill',
+    descAr: 'كبسولة علوية تفاعلية بموجات صوتية وأزرار رد سريعة فوق التطبيق',
+    descEn: 'Floating top Dynamic Island capsule with waveform & quick actions',
+  },
+  {
+    id: 'ios-banner',
+    nameAr: 'إشعار آيفون العلوي (Banner)',
+    nameEn: 'iOS Top Glass Banner',
+    descAr: 'بطاقة إشعار عائمة أنيقة تتيح لك متابعة التصفح أثناء الرنين',
+    descEn: 'Compact frosted notification banner while browsing your phone',
+  },
+  {
+    id: 'ios-minimal',
+    nameAr: 'الرد الليلي البسيط (Minimal Halo)',
+    nameEn: 'Minimal Halo Portrait',
+    descAr: 'تصميم داكن مركز بصورة المتصل وهالة ناعمة مع شريط أزرار سفلي',
+    descEn: 'Centered portrait halo with sleek split Accept/Decline pill bar',
+  },
+];
+
+export const IN_CALL_STYLES: {
+  id: InCallStyle;
+  nameAr: string;
+  nameEn: string;
+  descAr: string;
+  descEn: string;
+}[] = [
+  {
+    id: 'ios27-grid',
+    nameAr: 'شبكة آيفون الزجاجية (iOS 27)',
+    nameEn: 'iOS 27 Liquid Grid',
+    descAr: 'شبكة الـ 6 أزرار الدائرية الشفافة مع زر إنهاء أحمر مركزي',
+    descEn: 'Classic 6-button frosted circular grid with centered red End button',
+  },
+  {
+    id: 'ios18-lower',
+    nameAr: 'تصميم iOS 18 السفلي (Thumb Reach)',
+    nameEn: 'iOS 18 Lower Deck',
+    descAr: 'إبراز ملصق المتصل بالكامل بالأعلى وتركيز الأزرار في متناول الإبهام',
+    descEn: 'Unobstructed upper Contact Poster with lower thumb-zone controls',
+  },
+  {
+    id: 'ios-split-card',
+    nameAr: 'البطاقة المنقسمة (Split Glass)',
+    nameEn: 'Split Glass Sheet',
+    descAr: 'بطاقة علوية للمتصل بموجات صوتية ولوحة تحكم سفلية بمربعات ناعمة',
+    descEn: 'Upper voice spectrum card paired with frosted squircle control sheet',
+  },
+  {
+    id: 'ios-dynamic-bar',
+    nameAr: 'الجزيرة العائمة أثناء التصفح',
+    nameEn: 'Dynamic Bar (Multitask)',
+    descAr: 'مكالمة نشطة في شريط علوي عائم يتيح استخدام جهات الاتصال ولوحة المفاتيح',
+    descEn: 'Minimized top live-call pill letting you browse Contacts & Keypad',
+  },
+  {
+    id: 'ios-large-focus',
+    nameAr: 'الواجهة الكبيرة عالية الوضوح',
+    nameEn: 'Large High-Contrast Focus',
+    descAr: 'أزرار كبيرة جداً ومؤقت واضح مثالي للقيادة والاستخدام السريع',
+    descEn: 'Oversized tactile glass tiles and bold timer for effortless tapping',
+  },
 ];
