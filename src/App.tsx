@@ -1,0 +1,445 @@
+import { useEffect, useMemo, useState } from 'react';
+import { PhoneIncoming, Palette, Smartphone } from 'lucide-react';
+import {
+  ActiveCallState,
+  CallLogEntry,
+  Contact,
+  DialerSettings,
+  DialerTab,
+  VoicemailItem,
+} from './types/dialer';
+import {
+  ANDROID_SKINS,
+  DEVICE_FRAMES,
+  FONT_OPTIONS,
+  THEMES,
+} from './data/themesAndFonts';
+import {
+  INITIAL_CONTACTS,
+  INITIAL_RECENTS,
+  INITIAL_VOICEMAILS,
+} from './data/seedData';
+import { getStrings } from './data/translations';
+import { DialerShell } from './components/DialerShell';
+import { CustomizationStudio } from './components/CustomizationStudio';
+
+const STORAGE_KEYS = {
+  contacts: 'gd27_contacts_v1',
+  recents: 'gd27_recents_v1',
+  voicemails: 'gd27_voicemails_v1',
+  settings: 'gd27_settings_v1',
+};
+
+const DEFAULT_SETTINGS: DialerSettings = {
+  themeId: 'ios27-obsidian',
+  fontId: 'cairo',
+  androidSkin: 'ios27',
+  deviceFrame: 's25',
+  navMode: 'gesture',
+  language: 'ar',
+  dtmfSound: true,
+  haptics: true,
+  arabicKeypadLetters: true,
+  dualSimEnabled: true,
+  sim1Label: 'STC 5G',
+  sim2Label: 'Mobily',
+  defaultSim: 1,
+  keypadWeight: 'regular',
+  fontSizeScale: 'md',
+  oneHandedMode: false,
+};
+
+function loadFromStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<DialerTab>('keypad');
+  const [contacts, setContacts] = useState<Contact[]>(() =>
+    loadFromStorage(STORAGE_KEYS.contacts, INITIAL_CONTACTS)
+  );
+  const [recents, setRecents] = useState<CallLogEntry[]>(() =>
+    loadFromStorage(STORAGE_KEYS.recents, INITIAL_RECENTS)
+  );
+  const [voicemails, setVoicemails] = useState<VoicemailItem[]>(() =>
+    loadFromStorage(STORAGE_KEYS.voicemails, INITIAL_VOICEMAILS)
+  );
+  const [settings, setSettings] = useState<DialerSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    ...loadFromStorage<Partial<DialerSettings>>(STORAGE_KEYS.settings, {}),
+  }));
+  const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [contacts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.recents, JSON.stringify(recents));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [recents]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.voicemails, JSON.stringify(voicemails));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [voicemails]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [settings]);
+
+  const activeTheme = useMemo(
+    () => THEMES.find((th) => th.id === settings.themeId) || THEMES[0],
+    [settings.themeId]
+  );
+
+  const activeFont = useMemo(
+    () => FONT_OPTIONS.find((f) => f.id === settings.fontId) || FONT_OPTIONS[0],
+    [settings.fontId]
+  );
+
+  const activeSkin = useMemo(
+    () => ANDROID_SKINS.find((s) => s.id === settings.androidSkin) || ANDROID_SKINS[0],
+    [settings.androidSkin]
+  );
+
+  const activeFrame = useMemo(
+    () => DEVICE_FRAMES.find((f) => f.id === settings.deviceFrame) || DEVICE_FRAMES[0],
+    [settings.deviceFrame]
+  );
+
+  useEffect(() => {
+    const html = document.documentElement;
+    html.lang = settings.language;
+    html.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
+    if (activeTheme.mode === 'dark') {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
+    }
+  }, [settings.language, activeTheme.mode]);
+
+  const t = getStrings(settings.language);
+
+  const handleUpdateSettings = (patch: Partial<DialerSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleStartCall = (
+    number: string,
+    contact?: Contact,
+    simSlot: 1 | 2 = settings.defaultSim,
+    isVideo = false
+  ) => {
+    const matched =
+      contact ||
+      contacts.find((c) =>
+        c.phones.some(
+          (p) => p.number.replace(/\D/g, '') === number.replace(/\D/g, '')
+        )
+      );
+
+    const displayName = matched
+      ? `${matched.firstName} ${matched.lastName}`.trim()
+      : number;
+
+    setActiveCall({
+      status: 'dialing',
+      contact: matched,
+      name: displayName,
+      number,
+      simSlot,
+      isVideo,
+      isMuted: false,
+      isSpeaker: false,
+      isOnHold: false,
+      isRecording: false,
+      showKeypad: false,
+    });
+  };
+
+  const handleSimulateIncomingCall = () => {
+    const candidates = contacts.filter((c) => !c.isMyCard && c.avatarUrl);
+    const caller = candidates[Math.floor(Math.random() * candidates.length)] || contacts[1];
+    const displayName = caller
+      ? `${caller.firstName} ${caller.lastName}`.trim()
+      : '+966 55 314 8820';
+
+    setActiveCall({
+      status: 'incoming',
+      contact: caller,
+      name: displayName,
+      number: caller?.phones[0]?.number || '+966 55 314 8820',
+      simSlot: 1,
+      isVideo: false,
+      isMuted: false,
+      isSpeaker: false,
+      isOnHold: false,
+      isRecording: false,
+      showKeypad: false,
+    });
+  };
+
+  const handleEndCall = (durationSeconds: number) => {
+    if (activeCall) {
+      const logEntry: CallLogEntry = {
+        id: `rec-${Date.now()}`,
+        contactId: activeCall.contact?.id,
+        name: activeCall.name,
+        number: activeCall.number,
+        label: activeCall.contact
+          ? activeCall.isVideo
+            ? t.common.video
+            : t.common.mobile
+          : t.common.unknown,
+        type:
+          activeCall.status === 'incoming'
+            ? 'missed'
+            : activeCall.startedAt
+              ? 'outgoing'
+              : 'outgoing',
+        timestamp: new Date().toISOString(),
+        durationSeconds,
+        simSlot: activeCall.simSlot,
+        isVideo: activeCall.isVideo,
+      };
+      setRecents((prev) => [logEntry, ...prev]);
+    }
+    setActiveCall(null);
+  };
+
+  const handleSaveContact = (saved: Contact) => {
+    setContacts((prev) => {
+      const exists = prev.some((c) => c.id === saved.id);
+      if (exists) {
+        return prev.map((c) => (c.id === saved.id ? saved : c));
+      }
+      return [saved, ...prev];
+    });
+  };
+
+  const handleDeleteContact = (contactId: string) => {
+    setContacts((prev) => prev.filter((c) => c.id !== contactId));
+  };
+
+  const handleToggleFavorite = (contactId: string) => {
+    setContacts((prev) =>
+      prev.map((c) =>
+        c.id === contactId ? { ...c, isFavorite: !c.isFavorite } : c
+      )
+    );
+  };
+
+  const handleToggleBlock = (contactId: string) => {
+    setContacts((prev) =>
+      prev.map((c) =>
+        c.id === contactId ? { ...c, isBlocked: !c.isBlocked } : c
+      )
+    );
+  };
+
+  const handleImportContacts = (imported: Contact[]) => {
+    setContacts((prev) => [...imported, ...prev]);
+  };
+
+  const rootThemeStyle = {
+    '--gd-bg': activeTheme.vars.bg,
+    '--gd-bg-gradient': activeTheme.vars.bgGradient,
+    '--gd-surface': activeTheme.vars.surface,
+    '--gd-surface-elevated': activeTheme.vars.surfaceElevated,
+    '--gd-dock': activeTheme.vars.dock,
+    '--gd-border': activeTheme.vars.border,
+    '--gd-specular': activeTheme.vars.specular,
+    '--gd-text': activeTheme.vars.text,
+    '--gd-text-muted': activeTheme.vars.textMuted,
+    '--gd-accent': activeTheme.vars.accent,
+    '--gd-accent-text': activeTheme.vars.accentText,
+    '--gd-call': activeTheme.vars.call,
+    '--gd-danger': activeTheme.vars.danger,
+    '--gd-key-bg': activeTheme.vars.keyBg,
+    '--gd-key-active': activeTheme.vars.keyActive,
+    '--gd-font': activeFont.family,
+    fontFamily: activeFont.family,
+    background: activeTheme.vars.bgGradient,
+    color: activeTheme.vars.text,
+  } as React.CSSProperties;
+
+  return (
+    <div
+      style={rootThemeStyle}
+      className="min-h-screen w-full transition-colors duration-300"
+    >
+      {/* Mobile Full-Screen Native Experience (< 1024px) */}
+      <div className="lg:hidden w-full h-[100dvh] overflow-hidden">
+        <DialerShell
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          contacts={contacts}
+          recents={recents}
+          voicemails={voicemails}
+          settings={settings}
+          theme={activeTheme}
+          font={activeFont}
+          skin={activeSkin}
+          deviceCutout={activeFrame.cutout}
+          activeCall={activeCall}
+          onUpdateSettings={handleUpdateSettings}
+          onStartCall={handleStartCall}
+          onSimulateIncomingCall={handleSimulateIncomingCall}
+          onUpdateCall={(patch) =>
+            setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
+          }
+          onAcceptIncoming={() =>
+            setActiveCall((prev) =>
+              prev ? { ...prev, status: 'connected', startedAt: Date.now() } : null
+            )
+          }
+          onEndCall={handleEndCall}
+          onSaveContact={handleSaveContact}
+          onDeleteContact={handleDeleteContact}
+          onToggleFavorite={handleToggleFavorite}
+          onToggleBlock={handleToggleBlock}
+          onImportContacts={handleImportContacts}
+          onDeleteRecent={(id) =>
+            setRecents((prev) => prev.filter((r) => r.id !== id))
+          }
+          onClearRecents={() => setRecents([])}
+          onMarkVoicemailRead={(id) =>
+            setVoicemails((prev) =>
+              prev.map((v) => (v.id === id ? { ...v, isRead: true } : v))
+            )
+          }
+          onDeleteVoicemail={(id) =>
+            setVoicemails((prev) => prev.filter((v) => v.id !== id))
+          }
+        />
+      </div>
+
+      {/* Desktop Studio Workspace (>= 1024px) — Live Android Device + Customization Studio */}
+      <div className="hidden lg:flex flex-col min-h-screen max-w-[1440px] mx-auto px-8 py-5 gap-5">
+        {/* Clean 3-Zone Top Bar */}
+        <header className="flex items-center justify-between gap-8 pb-3 border-b border-white/10 shrink-0">
+          <div className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
+            GlassDial 27
+          </div>
+
+          <div
+            className="flex items-center gap-5 text-xs font-medium whitespace-nowrap"
+            style={{ color: 'var(--gd-text-muted)' }}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Smartphone className="w-3.5 h-3.5" style={{ color: 'var(--gd-accent)' }} />
+              {settings.language === 'ar' ? activeSkin.nameAr : activeSkin.nameEn}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Palette className="w-3.5 h-3.5" style={{ color: 'var(--gd-accent)' }} />
+              {settings.language === 'ar' ? activeTheme.nameAr : activeTheme.nameEn}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {settings.language === 'ar' ? activeFont.nameAr : activeFont.nameEn}
+            </span>
+          </div>
+
+          <button
+            onClick={handleSimulateIncomingCall}
+            className="px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-md transition-transform active:scale-95"
+            style={{ background: 'var(--gd-call)', color: '#fff' }}
+          >
+            <PhoneIncoming className="w-4 h-4" />
+            <span>{t.common.simulateCall}</span>
+          </button>
+        </header>
+
+        {/* Main Dual-Column Interactive Studio */}
+        <main className="flex-1 grid grid-cols-12 gap-7 items-center min-h-0">
+          {/* Interactive Android Device Preview Column */}
+          <div className="col-span-12 xl:col-span-5 flex items-center justify-center">
+            <div
+              className={`${activeFrame.widthClass} h-[760px] ${activeFrame.cornerClass} p-2.5 bg-zinc-900/90 border-[3px] border-white/15 shadow-2xl relative transition-all duration-300`}
+            >
+              <div
+                className={`w-full h-full overflow-hidden ${
+                  activeFrame.id === 'tablet' ? 'rounded-[22px]' : 'rounded-[28px]'
+                } relative`}
+              >
+                <DialerShell
+                  activeTab={activeTab}
+                  setActiveTab={setActiveTab}
+                  contacts={contacts}
+                  recents={recents}
+                  voicemails={voicemails}
+                  settings={settings}
+                  theme={activeTheme}
+                  font={activeFont}
+                  skin={activeSkin}
+                  deviceCutout={activeFrame.cutout}
+                  activeCall={activeCall}
+                  onUpdateSettings={handleUpdateSettings}
+                  onStartCall={handleStartCall}
+                  onSimulateIncomingCall={handleSimulateIncomingCall}
+                  onUpdateCall={(patch) =>
+                    setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
+                  }
+                  onAcceptIncoming={() =>
+                    setActiveCall((prev) =>
+                      prev ? { ...prev, status: 'connected', startedAt: Date.now() } : null
+                    )
+                  }
+                  onEndCall={handleEndCall}
+                  onSaveContact={handleSaveContact}
+                  onDeleteContact={handleDeleteContact}
+                  onToggleFavorite={handleToggleFavorite}
+                  onToggleBlock={handleToggleBlock}
+                  onImportContacts={handleImportContacts}
+                  onDeleteRecent={(id) =>
+                    setRecents((prev) => prev.filter((r) => r.id !== id))
+                  }
+                  onClearRecents={() => setRecents([])}
+                  onMarkVoicemailRead={(id) =>
+                    setVoicemails((prev) =>
+                      prev.map((v) => (v.id === id ? { ...v, isRead: true } : v))
+                    )
+                  }
+                  onDeleteVoicemail={(id) =>
+                    setVoicemails((prev) => prev.filter((v) => v.id !== id))
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Live Android Compatibility, Themes & Fonts Studio Column */}
+          <div className="col-span-12 xl:col-span-7 h-[760px]">
+            <CustomizationStudio
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onSimulateIncomingCall={handleSimulateIncomingCall}
+            />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
