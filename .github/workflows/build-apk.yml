@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build RAE Connect Android
 
 on:
   workflow_dispatch:
@@ -8,46 +8,66 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Setup Java 17
+          node-version: '22'
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Install dependencies & build web bundle
+          distribution: temurin
+          java-version: '21'
+      - name: Install and build web app
         run: |
-          npm install
+          npm install --no-audit --no-fund
           npm run build
-
-      - name: Add Capacitor Android project
+      - name: Generate Capacitor Android project
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
-
-      - name: Inject Android Dialer & Contacts Permissions
+      - name: Install native RAE Telecom integration
+        shell: bash
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<application/<uses-permission android:name="android.permission.CALL_PHONE" \/>\n    <uses-permission android:name="android.permission.READ_CONTACTS" \/>\n    <uses-permission android:name="android.permission.WRITE_CONTACTS" \/>\n    <uses-permission android:name="android.permission.READ_CALL_LOG" \/>\n    <application/' "$MANIFEST"
-
-      - name: Build Debug APK
+          PKG_DIR=android/app/src/main/java/com/raeconect/dialer
+          mkdir -p "$PKG_DIR"
+          cp native/android/*.java "$PKG_DIR/"
+          find android/app/src/main/java -name MainActivity.kt -delete
+          cat > /tmp/AndroidManifest.patch.py <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          permissions='''\n    <uses-permission android:name="android.permission.CALL_PHONE"/>\n    <uses-permission android:name="android.permission.READ_PHONE_STATE"/>\n    <uses-permission android:name="android.permission.READ_CONTACTS"/>\n    <uses-permission android:name="android.permission.WRITE_CONTACTS"/>\n    <uses-permission android:name="android.permission.READ_CALL_LOG"/>\n    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n'''
+          s=s.replace('<application', permissions+'\n    <application', 1)
+          s=s.replace('android:name=".MainActivity"', 'android:name="com.raeconect.dialer.MainActivity"')
+          s=s.replace('</application>', '''
+            <service android:name="com.raeconect.dialer.RAEInCallService" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
+              <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
+              <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
+            </service>
+            </application>''')
+          marker='</activity>'
+          activity='''
+              <intent-filter>
+                <action android:name="android.intent.action.DIAL"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="tel"/>
+              </intent-filter>
+              <intent-filter>
+                <action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="tel"/>
+              </intent-filter>
+          '''
+          if marker in s: s=s.replace(marker, activity+marker, 1)
+          p.write_text(s)
+          PY
+          python /tmp/AndroidManifest.patch.py
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: GlassDial27-debug-apk
+          name: RAE-Connect-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
