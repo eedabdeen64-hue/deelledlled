@@ -184,13 +184,13 @@ export default function App() {
     if (!sanitized) return;
     if (isNativeAndroid) {
       try {
-        await NativeDialer.requestPermissionsForDialer();
         const role = await NativeDialer.isDefaultDialer();
         if (!role.isDefault) {
           const requested = await NativeDialer.requestDefaultDialer();
           setIsDefaultDialer(!!requested.isDefault);
           if (!requested.isDefault) return;
         }
+        await NativeDialer.requestPermissionsForDialer();
         await NativeDialer.placeCall({ number: sanitized });
       } catch (error) {
         console.error('Native call failed', error);
@@ -203,9 +203,9 @@ export default function App() {
 
   const handleRequestDefaultDialer = async () => {
     try {
-      await NativeDialer.requestPermissionsForDialer();
       const result = await NativeDialer.requestDefaultDialer();
       setIsDefaultDialer(!!result.isDefault);
+      if (result.isDefault) await NativeDialer.requestPermissionsForDialer();
     } catch (error) {
       alert(error instanceof Error ? error.message : 'تعذر تفعيل تطبيق الهاتف');
     }
