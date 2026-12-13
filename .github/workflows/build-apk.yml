@@ -50,7 +50,7 @@ jobs:
               '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
               '    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>',
           ]
-          s = s.replace('<application', '\\n'.join(permissions) + '\\n    <application', 1)
+          s = s.replace('<application', chr(10).join(permissions) + chr(10) + '    <application', 1)
           s = s.replace('android:name=".MainActivity"', 'android:name="com.raeconect.dialer.MainActivity"')
           service = """
               <service android:name="com.raeconect.dialer.RAEInCallService" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
@@ -58,7 +58,7 @@ jobs:
                 <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
               </service>
           """
-          s = s.replace('</application>', service + '\\n    </application>')
+          s = s.replace('</application>', service + chr(10) + '    </application>')
           activity = """
               <intent-filter>
                 <action android:name="android.intent.action.DIAL"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="tel"/>
