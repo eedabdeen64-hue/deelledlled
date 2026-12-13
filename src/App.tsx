@@ -23,6 +23,7 @@ import { getStrings } from './data/translations';
 import { DialerShell } from './components/DialerShell';
 import { CustomizationStudio } from './components/CustomizationStudio';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallModal';
+import { NativeDialer, isNativeAndroid, NativeCallState } from './nativeDialer';
 
 const STORAGE_KEYS = {
   contacts: 'gd27_contacts_v1',
