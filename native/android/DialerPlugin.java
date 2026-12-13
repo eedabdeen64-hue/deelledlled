@@ -47,6 +47,7 @@ public class DialerPlugin extends Plugin {
       String[] projection = { ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE };
       cursor = getContext().getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
       Map<String, JSObject> grouped = new LinkedHashMap<>();
+      Map<String, JSArray> phoneArrays = new LinkedHashMap<>();
       if (cursor != null) while (cursor.moveToNext()) {
         String id = cursor.getString(0);
         String name = cursor.getString(1);
@@ -55,15 +56,16 @@ public class DialerPlugin extends Plugin {
         if (id == null || number == null || number.trim().isEmpty()) continue;
         JSObject item = grouped.get(id);
         if (item == null) {
-          item = new JSObject(); item.put("id", "android-contact-" + id); item.put("displayName", name == null ? number : name); item.put("phones", new JSArray());
-          grouped.put(id, item);
+          item = new JSObject(); item.put("id", "android-contact-" + id); item.put("displayName", name == null ? number : name);
+          JSArray phones = new JSArray(); item.put("phones", phones);
+          grouped.put(id, item); phoneArrays.put(id, phones);
         }
         String label = type == ContactsContract.CommonDataKinds.Phone.TYPE_HOME ? "home" : type == ContactsContract.CommonDataKinds.Phone.TYPE_WORK ? "work" : "mobile";
         JSObject phone = new JSObject(); phone.put("number", number); phone.put("label", label);
-        item.getJSArray("phones").put(phone);
+        phoneArrays.get(id).put(phone);
       }
       JSArray result = new JSArray(); for (JSObject item : grouped.values()) result.put(item);
-      call.resolve(result);
+      JSObject response = new JSObject(); response.put("contacts", result); call.resolve(response);
     } catch (Exception e) { call.reject("تعذر قراءة جهات الاتصال: " + e.getMessage()); }
     finally { if (cursor != null) cursor.close(); }
   }
@@ -87,7 +89,7 @@ public class DialerPlugin extends Plugin {
         item.put("type", callType); item.put("date", cursor.getLong(4)); item.put("durationSeconds", cursor.getLong(5));
         result.put(item);
       }
-      call.resolve(result);
+      JSObject response = new JSObject(); response.put("calls", result); call.resolve(response);
     } catch (Exception e) { call.reject("تعذر قراءة سجل المكالمات: " + e.getMessage()); }
     finally { if (cursor != null) cursor.close(); }
   }
