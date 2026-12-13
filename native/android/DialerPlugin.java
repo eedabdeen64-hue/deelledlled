@@ -11,6 +11,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.telecom.TelecomManager;
 import android.telecom.Call;
+import android.database.Cursor;
+import android.provider.ContactsContract;
+import android.provider.CallLog;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -20,8 +25,9 @@ import com.getcapacitor.annotation.PermissionCallback;
 
 @CapacitorPlugin(name = "DialerNative", permissions = {
  @Permission(alias="phone", strings={Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE}),
- @Permission(alias="contacts", strings={Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS}),
- @Permission(alias="calllog", strings={Manifest.permission.READ_CALL_LOG})
+ @Permission(alias="contacts", strings={Manifest.permission.READ_CONTACTS}),
+ @Permission(alias="calllog", strings={Manifest.permission.READ_CALL_LOG}),
+ @Permission(alias="notifications", strings={Manifest.permission.POST_NOTIFICATIONS})
 })
 public class DialerPlugin extends Plugin {
   private static DialerPlugin instance;
@@ -32,6 +38,60 @@ public class DialerPlugin extends Plugin {
     JSObject data = new JSObject(); data.put("state", state); data.put("number", number == null ? "" : number);
     p.notifyListeners("callState", data, true);
   }
+  @PluginMethod public void getDeviceContacts(PluginCall call) {
+    if (Build.VERSION.SDK_INT >= 23 && getContext().checkSelfPermission(Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      call.reject("إذن جهات الاتصال غير ممنوح"); return;
+    }
+    Cursor cursor = null;
+    try {
+      String[] projection = { ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE };
+      cursor = getContext().getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+      Map<String, JSObject> grouped = new LinkedHashMap<>();
+      if (cursor != null) while (cursor.moveToNext()) {
+        String id = cursor.getString(0);
+        String name = cursor.getString(1);
+        String number = cursor.getString(2);
+        int type = cursor.getInt(3);
+        if (id == null || number == null || number.trim().isEmpty()) continue;
+        JSObject item = grouped.get(id);
+        if (item == null) {
+          item = new JSObject(); item.put("id", "android-contact-" + id); item.put("displayName", name == null ? number : name); item.put("phones", new JSArray());
+          grouped.put(id, item);
+        }
+        String label = type == ContactsContract.CommonDataKinds.Phone.TYPE_HOME ? "home" : type == ContactsContract.CommonDataKinds.Phone.TYPE_WORK ? "work" : "mobile";
+        JSObject phone = new JSObject(); phone.put("number", number); phone.put("label", label);
+        item.getJSArray("phones").put(phone);
+      }
+      JSArray result = new JSArray(); for (JSObject item : grouped.values()) result.put(item);
+      call.resolve(result);
+    } catch (Exception e) { call.reject("تعذر قراءة جهات الاتصال: " + e.getMessage()); }
+    finally { if (cursor != null) cursor.close(); }
+  }
+
+  @PluginMethod public void getCallLogs(PluginCall call) {
+    if (Build.VERSION.SDK_INT >= 23 && getContext().checkSelfPermission(Manifest.permission.READ_CALL_LOG) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      call.reject("إذن سجل المكالمات غير ممنوح"); return;
+    }
+    Cursor cursor = null;
+    try {
+      String[] projection = { CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION };
+      Uri uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter("limit", "250").build();
+      cursor = getContext().getContentResolver().query(uri, projection, null, null, CallLog.Calls.DATE + " DESC");
+      JSArray result = new JSArray();
+      if (cursor != null) while (cursor.moveToNext()) {
+        JSObject item = new JSObject();
+        item.put("id", cursor.getString(0)); item.put("number", cursor.getString(1) == null ? "" : cursor.getString(1));
+        item.put("name", cursor.getString(2) == null ? "" : cursor.getString(2));
+        int type = cursor.getInt(3);
+        String callType = type == CallLog.Calls.INCOMING_TYPE ? "incoming" : type == CallLog.Calls.MISSED_TYPE || type == CallLog.Calls.REJECTED_TYPE ? "missed" : "outgoing";
+        item.put("type", callType); item.put("date", cursor.getLong(4)); item.put("durationSeconds", cursor.getLong(5));
+        result.put(item);
+      }
+      call.resolve(result);
+    } catch (Exception e) { call.reject("تعذر قراءة سجل المكالمات: " + e.getMessage()); }
+    finally { if (cursor != null) cursor.close(); }
+  }
+
   @PluginMethod public void getCurrentCallState(PluginCall call) {
     Call current = RAEInCallService.getCurrentCall();
     JSObject ret = new JSObject();
