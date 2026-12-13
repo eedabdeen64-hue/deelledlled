@@ -389,14 +389,8 @@ export default function App() {
           onStartCall={handleStartCall}
           onSimulateIncomingCall={handleSimulateIncomingCall}
           onSimulateActiveCall={handleSimulateActiveCall}
-          onUpdateCall={(patch) =>
-            setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
-          }
-          onAcceptIncoming={() =>
-            setActiveCall((prev) =>
-              prev ? { ...prev, status: 'connected', startedAt: Date.now() } : null
-            )
-          }
+          onUpdateCall={handleCallUpdate}
+          onAcceptIncoming={handleAcceptIncoming}
           onEndCall={handleEndCall}
           onSaveContact={handleSaveContact}
           onDeleteContact={handleDeleteContact}
