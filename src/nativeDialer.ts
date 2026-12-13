@@ -1,9 +1,13 @@
 import { registerPlugin, Capacitor } from '@capacitor/core';
 
 export interface NativeCallState { state: string; number: string }
+export interface DeviceContact { id: string; displayName: string; phones: { number: string; label: 'mobile' | 'home' | 'work' }[] }
+export interface DeviceCallLog { id: string; number: string; name: string; type: 'incoming' | 'outgoing' | 'missed'; date: number; durationSeconds: number }
 interface DialerNativePlugin {
   isDefaultDialer(): Promise<{ isDefault: boolean }>;
   getCurrentCallState(): Promise<NativeCallState>;
+  getDeviceContacts(): Promise<DeviceContact[]>;
+  getCallLogs(): Promise<DeviceCallLog[]>;
   requestDefaultDialer(): Promise<{ isDefault: boolean }>;
   requestPermissionsForDialer(): Promise<void>;
   placeCall(options: { number: string }): Promise<void>;
