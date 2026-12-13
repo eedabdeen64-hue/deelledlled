@@ -23,6 +23,7 @@ import { getStrings } from './data/translations';
 import { DialerShell } from './components/DialerShell';
 import { CustomizationStudio } from './components/CustomizationStudio';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallModal';
+import { NativeDialer, isNativeAndroid, NativeCallState } from './nativeDialer';
 
 const STORAGE_KEYS = {
   contacts: 'gd27_contacts_v1',
@@ -82,6 +83,91 @@ export default function App() {
     ...loadFromStorage<Partial<DialerSettings>>(STORAGE_KEYS.settings, {}),
   }));
   const [activeCall, setActiveCall] = useState<ActiveCallState | null>(null);
+  const [isDefaultDialer, setIsDefaultDialer] = useState(false);
+
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    let removeListener: (() => Promise<void>) | undefined;
+    NativeDialer.isDefaultDialer().then((r) => setIsDefaultDialer(r.isDefault)).catch(() => {});
+    const syncCallState = (event: NativeCallState) => {
+      if (event.state === 'disconnected' || event.state === 'unknown') { setActiveCall(null); return; }
+      const number = event.number || '';
+      const matched = contacts.find((c) => c.phones.some((p) => p.number.replace(/\\D/g, '') === number.replace(/\\D/g, '')));
+      const name = matched ? `${matched.firstName} ${matched.lastName}`.trim() : number;
+      setActiveCall((prev) => ({
+        status: event.state === 'incoming' ? 'incoming' : event.state === 'connected' ? 'connected' : 'dialing',
+        contact: matched || prev?.contact, name: name || prev?.name || number, number: number || prev?.number || '',
+        simSlot: prev?.simSlot || settings.defaultSim, isVideo: false,
+        startedAt: event.state === 'connected' ? (prev?.startedAt || Date.now()) : prev?.startedAt,
+        isMuted: prev?.isMuted || false, isSpeaker: prev?.isSpeaker || false,
+        isOnHold: event.state === 'holding', isRecording: false, showKeypad: prev?.showKeypad || false,
+      }));
+    };
+    NativeDialer.addListener('callState', syncCallState).then((listener) => { removeListener = () => listener.remove(); }).catch(() => {});
+    NativeDialer.getCurrentCallState().then(syncCallState).catch(() => {});
+    return () => { removeListener?.(); };
+  }, [contacts, settings.defaultSim]);
+
+  useEffect(() => {
+    if (!isNativeAndroid || !isDefaultDialer) return;
+    let cancelled = false;
+    const loadNativePhoneData = async () => {
+      try {
+        try { await NativeDialer.requestPermissionsForDialer(); } catch { /* Read APIs below report individual permission failures. */ }
+        const [contactsResponse, logsResponse] = await Promise.all([
+          NativeDialer.getDeviceContacts().catch(() => ({ contacts: [] })),
+          NativeDialer.getCallLogs().catch(() => ({ calls: [] })),
+        ]);
+        if (cancelled) return;
+        const deviceContacts = contactsResponse.contacts;
+        const deviceLogs = logsResponse.calls;
+        const nativeContacts: Contact[] = deviceContacts.map((item) => {
+          const parts = item.displayName.trim().split(/\\s+/);
+          return {
+            id: item.id,
+            firstName: parts.shift() || item.displayName,
+            lastName: parts.join(' '),
+            phones: item.phones.map((phone, index) => ({
+              id: `${item.id}-phone-${index}`,
+              label: phone.label,
+              number: phone.number,
+              isPrimary: index === 0,
+            })),
+            group: 'other',
+            isFavorite: false,
+            posterStyle: INITIAL_CONTACTS[0].posterStyle,
+          };
+        });
+        const seedIds = new Set(INITIAL_CONTACTS.map((item) => item.id));
+        setContacts((previous) => [
+          ...previous.filter((item) => !seedIds.has(item.id) && !item.id.startsWith('android-contact-')),
+          ...nativeContacts,
+        ]);
+        setRecents(deviceLogs.map((entry) => {
+          const normalized = entry.number.replace(/\\D/g, '');
+          const matched = nativeContacts.find((contact) =>
+            contact.phones.some((phone) => phone.number.replace(/\\D/g, '') === normalized)
+          );
+          return {
+            id: `android-call-${entry.id}`,
+            contactId: matched?.id,
+            name: entry.name || (matched ? `${matched.firstName} ${matched.lastName}`.trim() : entry.number),
+            number: entry.number,
+            label: 'mobile',
+            type: entry.type,
+            timestamp: new Date(entry.date).toISOString(),
+            durationSeconds: entry.durationSeconds,
+            simSlot: 1 as const,
+            isVideo: false,
+          };
+        }));
+      } catch (error) {
+        console.warn('Unable to sync Android phone data', error);
+      }
+    };
+    loadNativePhoneData();
+    return () => { cancelled = true; };
+  }, [isDefaultDialer]);
 
   useEffect(() => {
     try {
@@ -152,44 +238,52 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleStartCall = (
-    number: string,
-    contact?: Contact,
-    simSlot: 1 | 2 = settings.defaultSim,
-    isVideo = false
+  const handleStartCall = async (
+    number: string, contact?: Contact, simSlot: 1 | 2 = settings.defaultSim, isVideo = false
   ) => {
-    const matched =
-      contact ||
-      contacts.find((c) =>
-        c.phones.some(
-          (p) => p.number.replace(/\D/g, '') === number.replace(/\D/g, '')
-        )
-      );
-
-    const displayName = matched
-      ? `${matched.firstName} ${matched.lastName}`.trim()
-      : number;
-
-    if (settings.nativeTelCalls && typeof window !== 'undefined') {
-      const sanitized = number.replace(/[^\d+*#]/g, '');
-      if (sanitized) {
-        window.location.href = `tel:${sanitized}`;
+    const sanitized = number.replace(/[^\d+*#]/g, '');
+    if (!sanitized) return;
+    if (isNativeAndroid) {
+      try {
+        const role = await NativeDialer.isDefaultDialer();
+        if (!role.isDefault) {
+          const requested = await NativeDialer.requestDefaultDialer();
+          setIsDefaultDialer(!!requested.isDefault);
+          if (!requested.isDefault) return;
+        }
+        await NativeDialer.requestPermissionsForDialer();
+        await NativeDialer.placeCall({ number: sanitized });
+      } catch (error) {
+        console.error('Native call failed', error);
+        alert(error instanceof Error ? error.message : 'تعذر بدء الاتصال');
       }
+      return;
     }
+    window.location.href = `tel:${sanitized}`;
+  };
 
-    setActiveCall({
-      status: 'dialing',
-      contact: matched,
-      name: displayName,
-      number,
-      simSlot,
-      isVideo,
-      isMuted: false,
-      isSpeaker: false,
-      isOnHold: false,
-      isRecording: false,
-      showKeypad: false,
-    });
+  const handleRequestDefaultDialer = async () => {
+    try {
+      const result = await NativeDialer.requestDefaultDialer();
+      setIsDefaultDialer(!!result.isDefault);
+      if (result.isDefault) await NativeDialer.requestPermissionsForDialer();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر تفعيل تطبيق الهاتف');
+    }
+  };
+
+  const handleAcceptIncoming = async () => {
+    if (isNativeAndroid) { try { await NativeDialer.answer(); } catch (error) { console.error(error); } return; }
+    setActiveCall((prev) => prev ? { ...prev, status: 'connected', startedAt: Date.now() } : null);
+  };
+
+  const handleCallUpdate = (patch: Partial<ActiveCallState>) => {
+    if (isNativeAndroid) {
+      if (patch.isMuted !== undefined) NativeDialer.setMuted({ muted: patch.isMuted }).catch(console.error);
+      if (patch.isSpeaker !== undefined) NativeDialer.setSpeaker({ enabled: patch.isSpeaker }).catch(console.error);
+      if (patch.isOnHold !== undefined) NativeDialer.hold().catch(console.error);
+    }
+    setActiveCall((prev) => prev ? { ...prev, ...patch } : null);
   };
 
   const handleSimulateIncomingCall = () => {
@@ -238,6 +332,11 @@ export default function App() {
   };
 
   const handleEndCall = (durationSeconds: number) => {
+    if (isNativeAndroid) {
+      const action = activeCall?.status === 'incoming' ? NativeDialer.reject() : NativeDialer.disconnect();
+      action.catch(console.error);
+      return;
+    }
     if (activeCall) {
       const logEntry: CallLogEntry = {
         id: `rec-${Date.now()}`,
@@ -326,6 +425,12 @@ export default function App() {
       style={rootThemeStyle}
       className="min-h-screen w-full transition-colors duration-300"
     >
+      {isNativeAndroid && !isDefaultDialer && (
+        <div className="fixed top-2 inset-x-3 z-[100] flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-zinc-950/95 p-3 text-white shadow-2xl">
+          <div className="text-xs leading-5">اجعل RAE Connect تطبيق الهاتف الافتراضي لتفعيل استقبال المكالمات والتحكم الكامل بها.</div>
+          <button onClick={handleRequestDefaultDialer} className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-black">تفعيل</button>
+        </div>
+      )}
       {/* Mobile Full-Screen Native Experience (< 1024px) */}
       <div className="lg:hidden w-full h-[100dvh] overflow-hidden">
         <DialerShell
@@ -340,18 +445,13 @@ export default function App() {
           skin={activeSkin}
           deviceCutout={activeFrame.cutout}
           activeCall={activeCall}
+          nativeMode={isNativeAndroid}
           onUpdateSettings={handleUpdateSettings}
           onStartCall={handleStartCall}
           onSimulateIncomingCall={handleSimulateIncomingCall}
           onSimulateActiveCall={handleSimulateActiveCall}
-          onUpdateCall={(patch) =>
-            setActiveCall((prev) => (prev ? { ...prev, ...patch } : null))
-          }
-          onAcceptIncoming={() =>
-            setActiveCall((prev) =>
-              prev ? { ...prev, status: 'connected', startedAt: Date.now() } : null
-            )
-          }
+          onUpdateCall={handleCallUpdate}
+          onAcceptIncoming={handleAcceptIncoming}
           onEndCall={handleEndCall}
           onSaveContact={handleSaveContact}
           onDeleteContact={handleDeleteContact}

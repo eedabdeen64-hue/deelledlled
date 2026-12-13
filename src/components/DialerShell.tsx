@@ -48,6 +48,7 @@ interface DialerShellProps {
   skin: AndroidSkinConfig;
   deviceCutout: 'punch-center' | 'pill-island' | 'tablet';
   activeCall: ActiveCallState | null;
+  nativeMode?: boolean;
   onUpdateSettings: (patch: Partial<DialerSettings>) => void;
   onStartCall: (number: string, contact?: Contact, simSlot?: 1 | 2, isVideo?: boolean) => void;
   onSimulateIncomingCall: () => void;
@@ -78,6 +79,7 @@ export const DialerShell: React.FC<DialerShellProps> = ({
   skin,
   deviceCutout,
   activeCall,
+  nativeMode = false,
   onUpdateSettings,
   onStartCall,
   onSimulateIncomingCall,
@@ -446,6 +448,7 @@ export const DialerShell: React.FC<DialerShellProps> = ({
         <CallScreenOverlay
           callState={activeCall}
           settings={settings}
+          nativeMode={nativeMode}
           onUpdateCall={onUpdateCall}
           onUpdateSettings={onUpdateSettings}
           onAcceptIncoming={onAcceptIncoming}
