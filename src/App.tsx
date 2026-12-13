@@ -363,6 +363,12 @@ export default function App() {
       style={rootThemeStyle}
       className="min-h-screen w-full transition-colors duration-300"
     >
+      {isNativeAndroid && !isDefaultDialer && (
+        <div className="fixed top-2 inset-x-3 z-[100] flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-zinc-950/95 p-3 text-white shadow-2xl">
+          <div className="text-xs leading-5">اجعل RAE Connect تطبيق الهاتف الافتراضي لتفعيل استقبال المكالمات والتحكم الكامل بها.</div>
+          <button onClick={handleRequestDefaultDialer} className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-black">تفعيل</button>
+        </div>
+      )}
       {/* Mobile Full-Screen Native Experience (< 1024px) */}
       <div className="lg:hidden w-full h-[100dvh] overflow-hidden">
         <DialerShell
@@ -377,6 +383,7 @@ export default function App() {
           skin={activeSkin}
           deviceCutout={activeFrame.cutout}
           activeCall={activeCall}
+          nativeMode={isNativeAndroid}
           onUpdateSettings={handleUpdateSettings}
           onStartCall={handleStartCall}
           onSimulateIncomingCall={handleSimulateIncomingCall}
