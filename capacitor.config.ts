@@ -1,6 +1,6 @@
 const config = {
-  appId: 'com.glassdial.ios27',
-  appName: 'GlassDial 27',
+  appId: 'com.raeconect.dialer',
+  appName: 'RAE Connect',
   webDir: 'dist',
   bundledWebRuntime: false,
   android: {
