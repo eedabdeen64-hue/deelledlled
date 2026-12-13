@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.telecom.TelecomManager;
 import android.telecom.Call;
 import androidx.activity.result.ActivityResult;
@@ -92,5 +94,5 @@ public class DialerPlugin extends Plugin {
   @PluginMethod public void hold(PluginCall c) { Call x=current(); if(x==null){c.reject("لا توجد مكالمة");return;} if(x.getState()==Call.STATE_HOLDING)x.unhold();else x.hold(); c.resolve(); }
   @PluginMethod public void setMuted(PluginCall c) { boolean muted=c.getBoolean("muted",false); RAEInCallService.applyMute(muted); c.resolve(); }
   @PluginMethod public void setSpeaker(PluginCall c) { boolean enabled=c.getBoolean("enabled",false); RAEInCallService.setSpeaker(enabled); c.resolve(); }
-  @PluginMethod public void sendDtmf(PluginCall c) { String d=c.getString("digit",""); Call x=current(); if(x==null||d.length()!=1){c.reject("تعذر إرسال النغمة");return;} x.playDtmfTone(d.charAt(0)); x.stopDtmfTone(); c.resolve(); }
+  @PluginMethod public void sendDtmf(PluginCall c) { String d=c.getString("digit",""); Call x=current(); if(x==null||d.length()!=1){c.reject("تعذر إرسال النغمة");return;} x.playDtmfTone(d.charAt(0)); new Handler(Looper.getMainLooper()).postDelayed(x::stopDtmfTone, 140); c.resolve(); }
 }
