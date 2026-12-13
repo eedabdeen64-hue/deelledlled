@@ -6,8 +6,8 @@ export interface DeviceCallLog { id: string; number: string; name: string; type:
 interface DialerNativePlugin {
   isDefaultDialer(): Promise<{ isDefault: boolean }>;
   getCurrentCallState(): Promise<NativeCallState>;
-  getDeviceContacts(): Promise<DeviceContact[]>;
-  getCallLogs(): Promise<DeviceCallLog[]>;
+  getDeviceContacts(): Promise<{ contacts: DeviceContact[] }>;
+  getCallLogs(): Promise<{ calls: DeviceCallLog[] }>;
   requestDefaultDialer(): Promise<{ isDefault: boolean }>;
   requestPermissionsForDialer(): Promise<void>;
   placeCall(options: { number: string }): Promise<void>;
