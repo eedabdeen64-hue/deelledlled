@@ -117,11 +117,13 @@ export default function App() {
         setIsDefaultDialer(role.isDefault);
         if (!role.isDefault) return;
         try { await NativeDialer.requestPermissionsForDialer(); } catch { /* Read APIs below report individual permission failures. */ }
-        const [deviceContacts, deviceLogs] = await Promise.all([
-          NativeDialer.getDeviceContacts().catch(() => []),
-          NativeDialer.getCallLogs().catch(() => []),
+        const [contactsResponse, logsResponse] = await Promise.all([
+          NativeDialer.getDeviceContacts().catch(() => ({ contacts: [] })),
+          NativeDialer.getCallLogs().catch(() => ({ calls: [] })),
         ]);
         if (cancelled) return;
+        const deviceContacts = contactsResponse.contacts;
+        const deviceLogs = logsResponse.calls;
         const nativeContacts: Contact[] = deviceContacts.map((item) => {
           const parts = item.displayName.trim().split(/\\s+/);
           return {
