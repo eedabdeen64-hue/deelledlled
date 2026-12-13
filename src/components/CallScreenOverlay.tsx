@@ -29,6 +29,7 @@ import { INCOMING_CALL_STYLES, IN_CALL_STYLES } from '../data/themesAndFonts';
 import { getStrings } from '../data/translations';
 import { playDtmfTone, playRingPulse, triggerHaptic } from '../utils/dtmfAudio';
 import { ContactAvatar } from './ContactAvatar';
+import { NativeDialer, isNativeAndroid } from '../nativeDialer';
 
 interface CallScreenOverlayProps {
   callState: ActiveCallState;
@@ -37,6 +38,7 @@ interface CallScreenOverlayProps {
   onUpdateSettings: (patch: Partial<DialerSettings>) => void;
   onAcceptIncoming: () => void;
   onEndCall: (durationSeconds: number) => void;
+  nativeMode?: boolean;
 }
 
 const IN_CALL_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
@@ -48,6 +50,7 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
   onUpdateSettings,
   onAcceptIncoming,
   onEndCall,
+  nativeMode = false,
 }) => {
   const t = getStrings(settings.language);
   const [elapsed, setElapsed] = useState(0);
@@ -61,6 +64,7 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
   const [isDraggingSlide, setIsDraggingSlide] = useState(false);
 
   useEffect(() => {
+    if (nativeMode) return;
     if (callState.status === 'dialing') {
       const ringTimer = window.setTimeout(() => {
         onUpdateCall({ status: 'ringing' });
@@ -74,9 +78,10 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
       }, 1700);
       return () => clearTimeout(connectTimer);
     }
-  }, [callState.status, onUpdateCall, settings.dtmfSound]);
+  }, [callState.status, onUpdateCall, settings.dtmfSound, nativeMode]);
 
   useEffect(() => {
+    if (nativeMode) return;
     if (callState.status === 'incoming') {
       playRingPulse(settings.dtmfSound, true);
       const interval = window.setInterval(() => {
@@ -84,7 +89,7 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
       }, 2200);
       return () => clearInterval(interval);
     }
-  }, [callState.status, settings.dtmfSound]);
+  }, [callState.status, settings.dtmfSound, nativeMode]);
 
   useEffect(() => {
     if (callState.status !== 'connected') {
@@ -117,6 +122,7 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
     'linear-gradient(155deg, #090d16 0%, #1e293b 55%, #0f172a 100%)';
 
   const handleQuickReply = (msg: string) => {
+    if (nativeMode) return;
     setQuickReplySent(msg);
     setTimeout(() => {
       onEndCall(0);
@@ -833,7 +839,8 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
                 <button
                   key={d}
                   onClick={() => {
-                    playDtmfTone(d, settings.dtmfSound);
+                    if (isNativeAndroid) NativeDialer.sendDtmf({ digit: d }).catch(console.error);
+                    else playDtmfTone(d, settings.dtmfSound);
                     triggerHaptic(10, settings.haptics);
                     setDtmfBuffer((prev) => prev + d);
                   }}
