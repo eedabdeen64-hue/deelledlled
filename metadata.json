@@ -1,6 +1,9 @@
 {
-  "name": "GlassDial 27 — ديلر iOS 27 وجهات الاتصال",
-  "description": "تطبيق اتصال متكامل لأجهزة أندرويد بتصميم الزجاج السائل iOS 27 مع توافق كامل لواجهات أندرويد، ثيمات وخطوط متعددة، وتطبيق جهات اتصال مدمج.",
+  "name": "RAE Connect",
+  "description": "Android phone dialer with native Telecom integration",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "short_name": "RAE Connect"
 }
