@@ -109,6 +109,68 @@ export default function App() {
   }, [contacts, settings.defaultSim]);
 
   useEffect(() => {
+    if (!isNativeAndroid) return;
+    let cancelled = false;
+    const loadNativePhoneData = async () => {
+      try {
+        const role = await NativeDialer.isDefaultDialer();
+        setIsDefaultDialer(role.isDefault);
+        if (!role.isDefault) return;
+        try { await NativeDialer.requestPermissionsForDialer(); } catch { /* Read APIs below report individual permission failures. */ }
+        const [deviceContacts, deviceLogs] = await Promise.all([
+          NativeDialer.getDeviceContacts().catch(() => []),
+          NativeDialer.getCallLogs().catch(() => []),
+        ]);
+        if (cancelled) return;
+        const nativeContacts: Contact[] = deviceContacts.map((item) => {
+          const parts = item.displayName.trim().split(/\\s+/);
+          return {
+            id: item.id,
+            firstName: parts.shift() || item.displayName,
+            lastName: parts.join(' '),
+            phones: item.phones.map((phone, index) => ({
+              id: `${item.id}-phone-${index}`,
+              label: phone.label,
+              number: phone.number,
+              isPrimary: index === 0,
+            })),
+            group: 'other',
+            isFavorite: false,
+            posterStyle: INITIAL_CONTACTS[0].posterStyle,
+          };
+        });
+        const seedIds = new Set(INITIAL_CONTACTS.map((item) => item.id));
+        setContacts((previous) => [
+          ...previous.filter((item) => !seedIds.has(item.id) && !item.id.startsWith('android-contact-')),
+          ...nativeContacts,
+        ]);
+        setRecents(deviceLogs.map((entry) => {
+          const normalized = entry.number.replace(/\\D/g, '');
+          const matched = nativeContacts.find((contact) =>
+            contact.phones.some((phone) => phone.number.replace(/\\D/g, '') === normalized)
+          );
+          return {
+            id: `android-call-${entry.id}`,
+            contactId: matched?.id,
+            name: entry.name || (matched ? `${matched.firstName} ${matched.lastName}`.trim() : entry.number),
+            number: entry.number,
+            label: 'mobile',
+            type: entry.type,
+            timestamp: new Date(entry.date).toISOString(),
+            durationSeconds: entry.durationSeconds,
+            simSlot: 1 as const,
+            isVideo: false,
+          };
+        }));
+      } catch (error) {
+        console.warn('Unable to sync Android phone data', error);
+      }
+    };
+    loadNativePhoneData();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.contacts, JSON.stringify(contacts));
     } catch {
