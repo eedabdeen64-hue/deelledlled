@@ -109,13 +109,10 @@ export default function App() {
   }, [contacts, settings.defaultSim]);
 
   useEffect(() => {
-    if (!isNativeAndroid) return;
+    if (!isNativeAndroid || !isDefaultDialer) return;
     let cancelled = false;
     const loadNativePhoneData = async () => {
       try {
-        const role = await NativeDialer.isDefaultDialer();
-        setIsDefaultDialer(role.isDefault);
-        if (!role.isDefault) return;
         try { await NativeDialer.requestPermissionsForDialer(); } catch { /* Read APIs below report individual permission failures. */ }
         const [contactsResponse, logsResponse] = await Promise.all([
           NativeDialer.getDeviceContacts().catch(() => ({ contacts: [] })),
@@ -170,7 +167,7 @@ export default function App() {
     };
     loadNativePhoneData();
     return () => { cancelled = true; };
-  }, []);
+  }, [isDefaultDialer]);
 
   useEffect(() => {
     try {
