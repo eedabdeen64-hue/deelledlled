@@ -10,7 +10,13 @@ export type AndroidSkinId =
   | 'hyperos'
   | 'pixel'
   | 'coloros'
-  | 'harmony';
+  | 'harmony'
+  | 'oxygenos'
+  | 'nothing'
+  | 'realme'
+  | 'originos'
+  | 'xperia'
+  | 'helloui';
 
 export type DeviceFrameId = 's25' | 'pixel9' | 'xiaomi15' | 'tablet';
 
@@ -25,14 +31,20 @@ export type IncomingCallStyle =
   | 'ios-slide'
   | 'ios-dynamic-island'
   | 'ios-banner'
-  | 'ios-minimal';
+  | 'ios-minimal'
+  | 'ios-classic-grid'
+  | 'android-edge-card'
+  | 'nothing-dot';
 
 export type InCallStyle =
   | 'ios27-grid'
   | 'ios18-lower'
   | 'ios-split-card'
   | 'ios-dynamic-bar'
-  | 'ios-large-focus';
+  | 'ios-large-focus'
+  | 'oneui-sheet'
+  | 'nothing-matrix'
+  | 'compact-dock';
 
 export interface PhoneNumberItem {
   id: string;

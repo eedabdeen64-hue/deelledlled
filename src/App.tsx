@@ -65,9 +65,12 @@ function loadFromStorage<T>(key: string, fallback: T): T {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<DialerTab>('keypad');
-  const [contacts, setContacts] = useState<Contact[]>(() =>
-    loadFromStorage(STORAGE_KEYS.contacts, INITIAL_CONTACTS)
-  );
+  const [contacts, setContacts] = useState<Contact[]>(() => {
+    const saved = loadFromStorage(STORAGE_KEYS.contacts, INITIAL_CONTACTS);
+    const existingIds = new Set(saved.map((c) => c.id));
+    const missingSeeds = INITIAL_CONTACTS.filter((c) => !existingIds.has(c.id));
+    return missingSeeds.length > 0 ? [...saved, ...missingSeeds] : saved;
+  });
   const [recents, setRecents] = useState<CallLogEntry[]>(() =>
     loadFromStorage(STORAGE_KEYS.recents, INITIAL_RECENTS)
   );

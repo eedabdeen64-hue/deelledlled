@@ -51,6 +51,8 @@ export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
 }) => {
   const t = getStrings(settings.language);
   const [section, setSection] = useState<StudioSection>('callScreens');
+  const [themeFilter, setThemeFilter] = useState<'all' | 'dark' | 'light'>('all');
+  const [fontFilter, setFontFilter] = useState<'all' | 'ar' | 'latin'>('all');
 
   const tabs: { id: StudioSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'callScreens', label: t.studio.callScreens, icon: Layers },
@@ -313,63 +315,125 @@ export const CustomizationStudio: React.FC<CustomizationStudioProps> = ({
         )}
 
         {section === 'themes' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {THEMES.map((theme) => {
-              const active = settings.themeId === theme.id;
-              return (
-                <button
-                  key={theme.id}
-                  onClick={() => onUpdateSettings({ themeId: theme.id })}
-                  className="p-3 rounded-2xl border flex items-center justify-between gap-3 text-start transition-all"
-                  style={{
-                    background: active ? 'var(--gd-surface-elevated)' : 'var(--gd-surface)',
-                    borderColor: active ? 'var(--gd-accent)' : 'var(--gd-border)',
-                  }}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-xl shrink-0 border border-white/20 flex items-end justify-end p-1"
-                      style={{ background: theme.previewSwatch[0] }}
-                    >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full"
-                        style={{ background: theme.previewSwatch[1] }}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">
-                        {settings.language === 'ar' ? theme.nameAr : theme.nameEn}
-                      </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex p-1 rounded-xl liquid-glass gap-1">
+                {(['all', 'dark', 'light'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setThemeFilter(mode)}
+                    className="px-3 py-1 rounded-lg text-xs font-semibold"
+                    style={{
+                      background: themeFilter === mode ? 'var(--gd-accent)' : 'transparent',
+                      color:
+                        themeFilter === mode
+                          ? 'var(--gd-accent-text)'
+                          : 'var(--gd-text-muted)',
+                    }}
+                  >
+                    {mode === 'all'
+                      ? `${t.common.all} (${THEMES.length})`
+                      : mode === 'dark'
+                        ? settings.language === 'ar'
+                          ? 'ليلي'
+                          : 'Dark'
+                        : settings.language === 'ar'
+                          ? 'نهاري'
+                          : 'Light'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {THEMES.filter((th) =>
+                themeFilter === 'all' ? true : th.mode === themeFilter
+              ).map((theme) => {
+                const active = settings.themeId === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    onClick={() => onUpdateSettings({ themeId: theme.id })}
+                    className="p-3 rounded-2xl border flex items-center justify-between gap-3 text-start transition-all"
+                    style={{
+                      background: active ? 'var(--gd-surface-elevated)' : 'var(--gd-surface)',
+                      borderColor: active ? 'var(--gd-accent)' : 'var(--gd-border)',
+                    }}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="text-[11px] truncate mt-0.5"
-                        style={{ color: 'var(--gd-text-muted)' }}
+                        className="w-10 h-10 rounded-xl shrink-0 border border-white/20 flex items-end justify-end p-1"
+                        style={{ background: theme.previewSwatch[0] }}
                       >
-                        {theme.mode === 'dark'
-                          ? settings.language === 'ar'
-                            ? 'وضع ليلي'
-                            : 'Dark'
-                          : settings.language === 'ar'
-                            ? 'وضع نهاري'
-                            : 'Light'}
+                        <span
+                          className="w-3.5 h-3.5 rounded-full"
+                          style={{ background: theme.previewSwatch[1] }}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">
+                          {settings.language === 'ar' ? theme.nameAr : theme.nameEn}
+                        </div>
+                        <div
+                          className="text-[11px] truncate mt-0.5"
+                          style={{ color: 'var(--gd-text-muted)' }}
+                        >
+                          {theme.mode === 'dark'
+                            ? settings.language === 'ar'
+                              ? 'وضع ليلي'
+                              : 'Dark'
+                            : settings.language === 'ar'
+                              ? 'وضع نهاري'
+                              : 'Light'}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {active && (
-                    <Check
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: 'var(--gd-accent)' }}
-                    />
-                  )}
-                </button>
-              );
-            })}
+                    {active && (
+                      <Check
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--gd-accent)' }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {section === 'fonts' && (
           <div className="space-y-4">
+            <div className="inline-flex p-1 rounded-xl liquid-glass gap-1">
+              {(['all', 'ar', 'latin'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setFontFilter(cat)}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold"
+                  style={{
+                    background: fontFilter === cat ? 'var(--gd-accent)' : 'transparent',
+                    color:
+                      fontFilter === cat ? 'var(--gd-accent-text)' : 'var(--gd-text-muted)',
+                  }}
+                >
+                  {cat === 'all'
+                    ? `${t.common.all} (${FONT_OPTIONS.length})`
+                    : cat === 'ar'
+                      ? settings.language === 'ar'
+                        ? 'خطوط عربية'
+                        : 'Arabic'
+                      : settings.language === 'ar'
+                        ? 'عالمية ورقمية'
+                        : 'Latin & Mono'}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {FONT_OPTIONS.map((font) => {
+              {FONT_OPTIONS.filter((f) => {
+                if (fontFilter === 'all') return true;
+                const isLatinOnly = ['jakarta', 'outfit', 'dm-sans', 'manrope', 'sora', 'montserrat', 'jetbrains-mono'].includes(f.id);
+                return fontFilter === 'latin' ? isLatinOnly : !isLatinOnly;
+              }).map((font) => {
                 const active = settings.fontId === font.id;
                 return (
                   <button

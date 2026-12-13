@@ -290,6 +290,44 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
     );
   }
 
+  if (isIncoming && currentIncomingStyle === 'android-edge-card') {
+    return (
+      <div className="absolute inset-0 z-50 bg-black/55 backdrop-blur-sm flex flex-col justify-between p-3">
+        {renderLiveStyleSwitchBar()}
+        <div className="w-full rounded-[30px] bg-zinc-950/92 backdrop-blur-2xl border border-white/20 p-5 text-white shadow-2xl space-y-5">
+          <div className="flex items-center gap-3.5">
+            <ContactAvatar contact={callState.contact} name={callState.name} size="lg" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] text-sky-400 font-semibold">
+                {t.call.incoming} · SIM {callState.simSlot}
+              </div>
+              <div className="text-xl font-bold truncate">{callState.name}</div>
+              <div className="text-xs text-white/70 tabular-nums" dir="ltr">
+                {callState.number}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => onEndCall(0)}
+              className="h-13 rounded-2xl bg-red-500 font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <PhoneOff className="w-4 h-4" />
+              <span>{t.call.decline}</span>
+            </button>
+            <button
+              onClick={() => onAcceptIncoming()}
+              className="h-13 rounded-2xl bg-emerald-500 font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <Phone className="w-4 h-4 fill-current" />
+              <span>{t.call.accept}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // =========================================================================
   // 2. MINIMIZED IN-CALL DYNAMIC BAR (Multitask while browsing!)
   // =========================================================================
@@ -396,16 +434,24 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
   // 3. FULL-SCREEN CALL EXPERIENCE (All Remaining Incoming & In-Call Styles)
   // =========================================================================
   const isMinimalDark =
-    (isIncoming && currentIncomingStyle === 'ios-minimal') ||
-    (!isIncoming && currentInCallStyle === 'ios-large-focus');
+    (isIncoming &&
+      (currentIncomingStyle === 'ios-minimal' ||
+        currentIncomingStyle === 'nothing-dot')) ||
+    (!isIncoming &&
+      (currentInCallStyle === 'ios-large-focus' ||
+        currentInCallStyle === 'nothing-matrix'));
 
   return (
     <div
       className="absolute inset-0 z-50 flex flex-col justify-between text-white overflow-hidden select-none"
       style={{
-        background: isMinimalDark
-          ? 'radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.16), #05070b 62%)'
-          : posterGradient,
+        background:
+          (isIncoming && currentIncomingStyle === 'nothing-dot') ||
+          (!isIncoming && currentInCallStyle === 'nothing-matrix')
+            ? 'radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px) 0 0 / 16px 16px, #070708'
+            : isMinimalDark
+              ? 'radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.16), #05070b 62%)'
+              : posterGradient,
       }}
     >
       {/* Contact Poster Image Layer with Measured Scrim */}
@@ -641,6 +687,67 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
                 >
                   <Phone className="w-5 h-5 fill-current" />
                   <span>{t.call.accept}</span>
+                </button>
+              </div>
+            </div>
+          ) : currentIncomingStyle === 'ios-classic-grid' ? (
+            <div className="grid grid-cols-2 gap-3 max-w-[290px] mx-auto">
+              <button
+                onClick={() =>
+                  handleQuickReply(
+                    settings.language === 'ar' ? 'سأتصل بك لاحقاً' : 'Call you back shortly'
+                  )
+                }
+                className="h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 text-xs font-semibold flex items-center justify-center gap-2"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{t.call.replyMessage}</span>
+              </button>
+              <button
+                onClick={() =>
+                  handleQuickReply(
+                    settings.language === 'ar' ? 'تم ضبط التذكير' : 'Reminder set'
+                  )
+                }
+                className="h-12 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 text-xs font-semibold flex items-center justify-center gap-2"
+              >
+                <AlarmClock className="w-4 h-4" />
+                <span>{t.call.remindMe}</span>
+              </button>
+              <button
+                onClick={() => onEndCall(0)}
+                className="h-16 rounded-2xl bg-red-500 font-bold text-sm flex items-center justify-center gap-2 shadow-lg"
+              >
+                <PhoneOff className="w-5 h-5" />
+                <span>{t.call.decline}</span>
+              </button>
+              <button
+                onClick={() => onAcceptIncoming()}
+                className="h-16 rounded-2xl bg-emerald-500 font-bold text-sm flex items-center justify-center gap-2 shadow-lg"
+              >
+                <Phone className="w-5 h-5 fill-current" />
+                <span>{t.call.accept}</span>
+              </button>
+            </div>
+          ) : currentIncomingStyle === 'nothing-dot' ? (
+            <div className="space-y-4 max-w-[300px] mx-auto">
+              <div className="flex items-center justify-between px-4 py-3 rounded-full border border-white/25 bg-black/70">
+                <button
+                  onClick={() => onEndCall(0)}
+                  className="w-14 h-14 rounded-full bg-rose-600 flex items-center justify-center"
+                  aria-label={t.call.decline}
+                >
+                  <PhoneOff className="w-6 h-6" />
+                </button>
+                <span className="text-xs font-mono tracking-widest uppercase text-white/75">
+                  {t.call.incoming}
+                </span>
+                <button
+                  onClick={() => onAcceptIncoming()}
+                  className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center"
+                  aria-label={t.call.accept}
+                >
+                  <Phone className="w-6 h-6 fill-current" />
                 </button>
               </div>
             </div>
@@ -903,6 +1010,92 @@ export const CallScreenOverlay: React.FC<CallScreenOverlayProps> = ({
             >
               <PhoneOff className="w-6 h-6" />
               <span>{t.call.ended}</span>
+            </button>
+          </div>
+        ) : currentInCallStyle === 'oneui-sheet' ? (
+          // ----------------- IN-CALL STYLE 5: ONE UI BOTTOM SHEET -----------------
+          <div className="rounded-[28px] bg-white/15 backdrop-blur-2xl border border-white/25 p-4 space-y-4">
+            <div className="grid grid-cols-3 gap-2">
+              {actionMatrix.map((btn) => {
+                const Icon = btn.icon;
+                return (
+                  <button
+                    key={btn.label}
+                    onClick={() => btn.onClick()}
+                    className={`py-2.5 rounded-2xl flex flex-col items-center gap-1 ${
+                      btn.active ? 'bg-white text-slate-900' : 'bg-black/25 text-white'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span className="text-[11px] font-medium whitespace-nowrap">{btn.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex justify-center">
+              <button
+                onClick={() => onEndCall(elapsed)}
+                className="w-20 h-13 rounded-full bg-red-500 flex items-center justify-center shadow-lg"
+                aria-label={t.call.ended}
+              >
+                <PhoneOff className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+        ) : currentInCallStyle === 'nothing-matrix' ? (
+          // ----------------- IN-CALL STYLE 6: NOTHING MATRIX -----------------
+          <div className="space-y-4 max-w-[300px] mx-auto font-mono">
+            <div className="grid grid-cols-3 gap-2.5">
+              {actionMatrix.map((btn) => {
+                const Icon = btn.icon;
+                return (
+                  <button
+                    key={btn.label}
+                    onClick={() => btn.onClick()}
+                    className={`h-16 rounded-full border flex flex-col items-center justify-center gap-1 ${
+                      btn.active
+                        ? 'bg-white text-black border-white'
+                        : 'bg-black/60 text-white border-white/25'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="text-[10px] whitespace-nowrap">{btn.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => onEndCall(elapsed)}
+              className="w-full h-14 rounded-full bg-rose-600 font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <PhoneOff className="w-5 h-5" />
+              <span>{t.call.ended}</span>
+            </button>
+          </div>
+        ) : currentInCallStyle === 'compact-dock' ? (
+          // ----------------- IN-CALL STYLE 7: FLOATING COMPACT GLASS DOCK -----------------
+          <div className="rounded-full bg-black/55 backdrop-blur-2xl border border-white/25 px-3 py-2.5 flex items-center justify-between gap-2 max-w-[330px] mx-auto">
+            {[actionMatrix[0], actionMatrix[1], actionMatrix[2], actionMatrix[5]].map((btn) => {
+              const Icon = btn.icon;
+              return (
+                <button
+                  key={btn.label}
+                  onClick={() => btn.onClick()}
+                  className={`w-11 h-11 rounded-full flex items-center justify-center ${
+                    btn.active ? 'bg-white text-slate-900' : 'bg-white/15 text-white'
+                  }`}
+                  aria-label={btn.label}
+                >
+                  <Icon className="w-5 h-5" />
+                </button>
+              );
+            })}
+            <button
+              onClick={() => onEndCall(elapsed)}
+              className="w-12 h-12 rounded-full bg-red-500 flex items-center justify-center shadow-lg"
+              aria-label={t.call.ended}
+            >
+              <PhoneOff className="w-5 h-5" />
             </button>
           </div>
         ) : (
